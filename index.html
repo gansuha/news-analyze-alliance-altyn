@@ -1,0 +1,1583 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Индекс I(t) — Альянс Алтын</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          yellow: '#FCB018',
+          orange: '#FF760D',
+          norm: '#00948D',
+          alarm: '#E22D00',
+          bg: '#0b0b0b',
+          surface: '#141414',
+          raised: '#1b1b1b',
+          line: '#2a2a2a',
+          muted: '#A7A7A7',
+          dim: '#646464',
+        },
+        fontFamily: { sans: ['Onest', 'system-ui', 'sans-serif'] },
+      },
+    },
+  };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  body { background: #0b0b0b; color: #ececec; font-family: Onest, system-ui, sans-serif; }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(900px 420px at 85% -120px, rgba(255,118,13,.20), transparent 70%),
+      radial-gradient(700px 380px at 0% 0%, rgba(252,176,24,.10), transparent 70%);
+  }
+  .page { position: relative; z-index: 1; }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .grad { background: linear-gradient(120deg, #FCB018, #FF760D); }
+  .grad-text { background: linear-gradient(120deg, #FCB018, #FF760D); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .card { background: #141414; border: 1px solid #2a2a2a; border-radius: 10px; }
+  .section-num { color: #FF760D; font-size: 13px; font-weight: 500; }
+  .label { font-size: 13px; color: #A7A7A7; }
+
+  .btn { color: #0b0b0b; font-weight: 600; border-radius: 6px; padding: 10px 18px; font-size: 14px; background: linear-gradient(120deg, #FCB018, #FF760D); cursor: pointer; }
+  .btn:hover { filter: brightness(1.08); }
+  .btn-ghost { border: 1px solid #2a2a2a; border-radius: 6px; padding: 6px 12px; font-size: 12px; color: #ececec; background: #1b1b1b; cursor: pointer; transition: border-color .15s, color .15s; }
+  .btn-ghost:hover { border-color: #FF760D; color: #FCB018; }
+  .link-btn { font-size: 13px; color: #A7A7A7; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .link-btn:hover { color: #ececec; }
+
+  .bar { position: relative; height: 6px; background: #222; border-radius: 3px; }
+  .bar::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: #555; }
+  .bar > i { position: absolute; top: 0; bottom: 0; border-radius: 3px; transition: left .4s, width .4s; }
+  .scale { background: linear-gradient(90deg, #E22D00, #FF760D 28%, #FCB018 50%, #7fbf6a 72%, #00948D); }
+
+  .pipe { display: grid; grid-template-columns: 1fr; gap: 12px; position: relative; }
+  @media (min-width: 1024px) {
+    .pipe { grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: 64px; row-gap: 64px; }
+    .pipe > .node { grid-column: var(--c); grid-row: var(--r); }
+  }
+  .node {
+    position: relative; z-index: 1; text-align: left; background: #141414; border: 1px solid #2a2a2a; border-radius: 10px;
+    padding: 12px 14px; cursor: pointer; transition: transform .18s, border-color .18s, box-shadow .18s, background .18s, opacity .18s;
+  }
+  .node:hover, .node.linked {
+    transform: translateY(-2px); border-color: rgba(255,118,13,.75); background: #1a1714;
+    box-shadow: 0 0 0 1px rgba(255,118,13,.25), 0 10px 34px -10px rgba(255,118,13,.55);
+  }
+  .node.active { border-color: #FCB018; box-shadow: 0 0 0 2px rgba(252,176,24,.5), 0 0 40px -4px rgba(252,176,24,.7); }
+  .node:focus-visible { outline: 2px solid #FCB018; outline-offset: 2px; }
+  .node .open-icon { position: absolute; top: 9px; right: 11px; color: #646464; font-size: 13px; transition: color .18s, transform .2s; }
+  .node:hover .open-icon { color: #FCB018; transform: translate(2px, -2px); }
+  .node.expanded { border-color: #FF760D; background: #1a1714; box-shadow: 0 0 0 1px rgba(255,118,13,.35), 0 12px 32px -10px rgba(255,118,13,.45); }
+  .node.expanded .open-icon { color: #FCB018; transform: none; }
+  .node-accordion { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 250ms ease; }
+  .node.expanded .node-accordion { grid-template-rows: 1fr; }
+  .node-accordion-inner { overflow: hidden; }
+  .feed-accordion { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 220ms ease; }
+  .feed-accordion.open { grid-template-rows: 1fr; }
+  .feed-accordion-inner { overflow: hidden; }
+  @media (min-width: 1024px) { .pipe { align-items: start; } }
+  .node.main { background: linear-gradient(160deg, #2a1a0b, #141414 70%); border-color: rgba(255,118,13,.5); }
+  .node.dead-end { border-style: dashed; }
+  .pipe.hovering .node:not(.linked):not(:hover) { opacity: .45; }
+
+  #edges { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  #edges path { fill: none; stroke: #FF760D; stroke-opacity: .5; stroke-width: 1.5; transition: stroke-opacity .18s; }
+  #edges path.on { stroke: #FCB018; stroke-opacity: 1; stroke-width: 2.2; stroke-dasharray: 6 5; animation: flow .6s linear infinite; }
+  #edges path.off { stroke-opacity: .12; }
+  #edges text { font: 11px Onest, sans-serif; fill: #A7A7A7; paint-order: stroke; stroke: #0b0b0b; stroke-width: 4px; }
+  #edges text.on { fill: #FCB018; }
+  #edges text.off { opacity: .3; }
+  #edges circle { fill: #FCB018; filter: drop-shadow(0 0 6px #FCB018); }
+  @keyframes flow { to { stroke-dashoffset: -11; } }
+
+  .dept-card { cursor: pointer; transition: transform .15s, border-color .15s; }
+  .dept-card:hover { transform: translateY(-2px); border-color: #FF760D; }
+  .formula { background: #0f0f0f; border-left: 2px solid #FF760D; padding: 10px 14px; font-size: 13px; line-height: 1.75; overflow-x: auto; }
+  .step { border: 1px solid #2a2a2a; border-radius: 6px; padding: 12px 14px; font-size: 14px; line-height: 1.55; }
+  .step.result { border-color: rgba(255,118,13,.4); background: rgba(255,118,13,.06); }
+
+  .trace span { border: 1px solid #2a2a2a; border-radius: 4px; padding: 3px 8px; color: #A7A7A7; transition: all .2s; }
+  .trace span.active { background: #FF760D; border-color: #FF760D; color: #0b0b0b; }
+
+  input[type=range] { accent-color: #FF760D; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="sticky top-0 z-30 bg-black/75 backdrop-blur border-b border-white/5">
+  <div class="max-w-[1280px] mx-auto px-5 lg:px-8 h-[58px] flex items-center justify-between gap-4 whitespace-nowrap">
+    <a href="#dashboard" class="font-semibold tracking-wide shrink-0 whitespace-nowrap">АЛЬЯНС АЛТЫН</a>
+    <nav class="hidden md:flex items-center gap-5 text-sm text-muted whitespace-nowrap">
+      <a href="#dashboard" class="hover:text-white whitespace-nowrap">Обзор</a>
+      <a href="#alerts" class="hover:text-white whitespace-nowrap">Подразделения</a>
+      <a href="#feed-section" class="hover:text-white whitespace-nowrap">Лента</a>
+      <a href="#simulator" class="hover:text-white whitespace-nowrap">Симулятор</a>
+      <a href="#tester" class="hover:text-white whitespace-nowrap">Тестер</a>
+      <a href="#analytics-lab" class="hover:text-white whitespace-nowrap">Аналитика</a>
+      <a href="#pipeline" class="hover:text-white whitespace-nowrap">Схема</a>
+    </nav>
+    <div class="flex items-center gap-2 text-xs shrink-0 whitespace-nowrap">
+      <div class="inline-flex rounded-md border border-line bg-surface p-0.5 shrink-0" role="group" aria-label="Режим данных">
+        <button id="mode-demo" class="px-2.5 py-1 rounded text-xs font-medium bg-orange text-black transition-colors whitespace-nowrap">Demo</button>
+        <button id="mode-live" class="px-2.5 py-1 rounded text-xs font-medium text-muted hover:text-white transition-colors whitespace-nowrap">Live</button>
+      </div>
+      <button id="sync-live-btn" class="btn-ghost flex items-center gap-1.5 shrink-0 whitespace-nowrap" title="Подтянуть свежие данные из RSS и открытых API">
+        <svg id="sync-icon" class="w-3.5 h-3.5 text-yellow shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>
+        </svg>
+        <span id="sync-spinner" class="hidden w-2 h-2 rounded-full bg-yellow animate-ping shrink-0"></span>
+        <span>Обновить</span>
+      </button>
+      <button id="tg-open-btn" class="btn-ghost flex items-center gap-1.5 shrink-0 whitespace-nowrap" title="Настройка Telegram-алертов">
+        <span id="tg-status-dot" class="w-2 h-2 rounded-full bg-dim shrink-0"></span>
+        <svg class="w-3.5 h-3.5 text-muted shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/>
+        </svg>
+        <span>Telegram</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-[1280px] mx-auto px-5 lg:px-8">
+
+<!-- 01. ВЕРХНЕЕ KPI-ТАБЛО + 30-ДНЕВНЫЙ ГРАФИК -->
+<section id="dashboard" class="pt-10 pb-12 scroll-mt-14">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <p class="label">Месторождение Джеруй, Таласская область · режим <span id="mode-label" class="text-yellow font-medium uppercase">DEMO</span> · срез на <span id="calc-date-label" class="text-white tnum">2026-12-09</span> · <span id="rules-version-label" class="text-muted">rules_v1.0</span></p>
+      <h1 class="mt-1.5 text-4xl lg:text-5xl font-light leading-tight">Индекс влияния внешней среды <span class="grad-text font-normal">I(t)</span></h1>
+      <div id="live-sync-status" class="hidden mt-2 text-xs text-muted bg-surface border border-line rounded-md px-3 py-2 flex flex-wrap items-center gap-x-4 gap-y-1"></div>
+    </div>
+    <div id="alert-banner" class="hidden rounded-lg border border-alarm/60 bg-alarm/10 px-4 py-2.5 text-sm flex items-center gap-3">
+      <span class="inline-block w-2.5 h-2.5 rounded-full bg-alarm animate-pulse"></span>
+      <div>
+        <span class="font-medium text-alarm">СИГНАЛ 48 Ч:</span>
+        <span id="alert-banner-text" class="text-white ml-1"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- KPI-карточка + 30-дневный график -->
+  <div class="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <div class="card lg:col-span-4 p-6 flex flex-col justify-between">
+      <div>
+        <div class="flex justify-between items-center gap-2">
+          <span class="label">I(t) итоговый</span>
+          <div class="flex items-center gap-2">
+            <div class="inline-flex rounded border border-line bg-bg p-0.5 text-[11px]" role="group" aria-label="Статистика">
+              <button id="stat-classic" class="px-1.5 py-0.5 rounded bg-raised text-white font-medium">Classic</button>
+              <button id="stat-robust" class="px-1.5 py-0.5 rounded text-muted hover:text-white">Robust</button>
+            </div>
+            <span id="kpi-zone" class="text-sm font-medium"></span>
+          </div>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpi-value" class="tnum text-6xl lg:text-7xl font-medium leading-none">—</span>
+          <span class="text-muted text-sm">из ±5</span>
+        </div>
+        <p id="kpi-delta-prev" class="mt-2 text-sm text-muted"></p>
+
+        <div class="mt-5">
+          <div class="relative h-2.5 rounded-full scale">
+            <div id="kpi-marker" class="absolute -top-[5px] w-5 h-5 rounded-full bg-white border-[3px] border-black shadow-[0_0_0_2px_#fff] transition-all duration-500" style="left:50%;transform:translateX(-50%)"></div>
+          </div>
+          <div class="flex justify-between text-xs text-dim mt-2 tnum"><span>−5</span><span>0</span><span>+5</span></div>
+        </div>
+
+        <div class="formula mt-5 tnum">
+          I(t) = α · I<sub>нов</sub> + (1 − α) · I<sub>пок</sub><br>
+          <span id="kpi-formula" class="text-muted"></span>
+        </div>
+
+        <div class="mt-4 space-y-3 text-sm">
+          <div>
+            <div class="flex justify-between"><span>Новости (I<sub>нов</sub>)</span><span id="news-part" class="tnum"></span></div>
+            <div id="news-bar" class="mt-1.5"></div>
+          </div>
+          <div>
+            <div class="flex justify-between"><span>Показатели (I<sub>пок</sub>)</span><span id="ind-part" class="tnum"></span></div>
+            <div id="ind-bar" class="mt-1.5"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-5 pt-4 border-t border-line grid grid-cols-2 gap-3 text-xs">
+        <div class="bg-raised rounded-md p-2.5">
+          <span class="text-dim block">Сумма рисков</span>
+          <span id="kpi-risk-sum" class="tnum text-base font-medium text-alarm">—</span>
+        </div>
+        <div class="bg-raised rounded-md p-2.5">
+          <span class="text-dim block">Сумма возможностей</span>
+          <span id="kpi-opp-sum" class="tnum text-base font-medium text-norm">—</span>
+        </div>
+        <div class="bg-raised rounded-md p-2.5">
+          <span class="text-dim block">Свежесть API (TTL)</span>
+          <span id="kpi-ttl-status" class="tnum text-sm font-medium">—</span>
+        </div>
+        <div class="bg-raised rounded-md p-2.5">
+          <span class="text-dim block">Точность разложения Δ</span>
+          <span id="kpi-attrib-delta" class="tnum text-sm font-medium text-norm">0.000000</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card lg:col-span-8 p-6 flex flex-col">
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 class="font-medium">Динамика за 30 дней (10.11 – 09.12.2026)</h2>
+          <p class="text-sm text-muted mt-0.5">Живой расчёт из БД через <code class="text-yellow">index_engine.py</code>: I(t), I<sub>нов</sub>(t) и I<sub>пок</sub>(t)</p>
+        </div>
+      </div>
+      <div class="relative mt-4 flex-1 min-h-[320px]"><canvas id="chart" role="img" aria-label="График индекса I(t) за 30 дней"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Умные сигналы: Каскадные риски + Сверка датчики vs СМИ -->
+  <div class="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <div class="card lg:col-span-6 p-5">
+      <div class="flex justify-between items-baseline mb-3">
+        <h2 class="font-medium">Умные сигналы · Каскадные риски</h2>
+        <span id="cascades-count" class="text-xs text-muted tnum">0</span>
+      </div>
+      <div id="cascades-list" class="space-y-2.5 text-xs"></div>
+    </div>
+    <div class="card lg:col-span-6 p-5">
+      <div class="flex justify-between items-baseline mb-3">
+        <h2 class="font-medium">Сверка: датчики vs СМИ <span class="text-muted font-normal">· 48 ч</span></h2>
+        <span class="text-xs text-muted">кросс-проверка</span>
+      </div>
+      <div id="crosscheck-list" class="space-y-2 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Блок вкладов: Топ-6 событий + 6 показателей -->
+  <div class="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <div class="card lg:col-span-6 p-5">
+      <div class="flex justify-between items-baseline mb-3">
+        <h2 class="font-medium">Топ-6 событий по вкладу в I(t)</h2>
+        <span class="text-xs text-muted">взвешенный вклад ΔI</span>
+      </div>
+      <div id="top-events" class="space-y-2.5"></div>
+    </div>
+
+    <div class="card lg:col-span-6 p-5">
+      <div class="flex justify-between items-baseline mb-3">
+        <h2 class="font-medium">6 внешних показателей <span class="text-muted font-normal">· TTL и v<sub>eff</sub></span></h2>
+        <span class="text-sm text-muted">I<sub>пок</sub> = <span id="ind-total" class="tnum text-white">—</span></span>
+      </div>
+      <div id="indicators" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 02. НАГРУЗКА НА ПОДРАЗДЕЛЕНИЯ -->
+<section id="alerts" class="py-12 border-t border-line scroll-mt-14">
+  <p class="section-num">02</p>
+  <h2 class="text-3xl font-light mt-1">Нагрузка по подразделениям</h2>
+  <p class="text-muted mt-2 mb-6 max-w-2xl">Агрегированный вклад активных событий по подразделениям из ленты «Альянс Алтын». Нажмите на подразделение, чтобы отфильтровать ленту.</p>
+  <div id="departments-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div>
+</section>
+
+<!-- 03. ПРИОРИТЕТНАЯ ЛЕНТА НОВОСТЕЙ + ФИЛЬТРЫ + RESOLVED + FEEDBACK -->
+<section id="feed-section" class="py-12 border-t border-line scroll-mt-14">
+  <p class="section-num">03</p>
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h2 class="text-3xl font-light mt-1">Приоритетная лента событий</h2>
+      <p class="text-muted mt-2">Фильтрация по подразделениям и статусу, закрытие инцидентов (<code class="text-yellow">resolved</code>) с мгновенным пересчётом и обратная связь аналитика.</p>
+    </div>
+    <div class="flex flex-wrap gap-2 text-xs">
+      <select id="filter-dept" class="bg-surface border border-line rounded-md px-3 py-2 text-white">
+        <option value="">Все подразделения</option>
+      </select>
+      <select id="filter-status" class="bg-surface border border-line rounded-md px-3 py-2 text-white">
+        <option value="">Все статусы</option>
+        <option value="active">active</option>
+        <option value="resolved">resolved</option>
+      </select>
+      <select id="filter-tone" class="bg-surface border border-line rounded-md px-3 py-2 text-white">
+        <option value="">Любой тон</option>
+        <option value="Риск">Риск</option>
+        <option value="Возможность">Возможность</option>
+        <option value="Нейтрально">Нейтрально</option>
+      </select>
+      <span id="feed-counter" class="tnum px-2.5 py-2 rounded-md bg-surface border border-line text-muted">Показано 0 из 0</span>
+      <button id="feed-collapse-btn" type="button" class="btn-ghost">Свернуть ленту</button>
+    </div>
+  </div>
+
+  <div id="feed-body-wrap" class="feed-accordion open mt-6">
+    <div class="feed-accordion-inner">
+      <div id="events-list" class="space-y-3"></div>
+      <div id="events-extra-wrap" class="feed-accordion">
+        <div class="feed-accordion-inner">
+          <div id="events-extra" class="space-y-3 pt-3"></div>
+        </div>
+      </div>
+      <button id="feed-more-btn" type="button" class="hidden w-full mt-3 py-2.5 rounded-lg border border-line bg-surface hover:border-orange text-xs font-medium text-muted hover:text-white transition-colors"></button>
+    </div>
+  </div>
+
+  <div class="card mt-6 p-5">
+    <h3 class="font-medium text-sm">Журнал правок аналитика (<code class="text-yellow">analyst_feedback</code>)</h3>
+    <div id="feedback-list" class="mt-3 space-y-2 text-xs text-muted">Пока правок нет.</div>
+  </div>
+</section>
+
+<!-- 04. ПАНЕЛЬ СИМУЛЯТОРА ("ПОКРУТИТЬ МОДЕЛЬ") -->
+<section id="simulator" class="py-12 border-t border-line scroll-mt-14">
+  <p class="section-num">04</p>
+  <div class="flex flex-wrap items-baseline justify-between gap-4">
+    <div>
+      <h2 class="text-3xl font-light mt-1">Симулятор «Покрутить модель»</h2>
+      <p class="text-muted mt-2 max-w-2xl">Измените показатели, возраст API (для проверки авто-ренормализации <code class="text-yellow">v<sub>eff</sub></code> при протухании TTL) или вес α. Расчёт идёт через <code class="text-yellow">POST /api/simulate</code> без изменения БД.</p>
+    </div>
+    <button id="sim-reset" class="btn-ghost">Сбросить симуляцию</button>
+  </div>
+
+  <div class="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <div class="card lg:col-span-7 p-6 space-y-5 text-sm">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+        <label>
+          <span class="flex justify-between"><span class="text-muted">Цена золота ($/унц)</span><span id="sim-gold-val" class="tnum text-white"></span></span>
+          <input id="sim-gold" type="range" min="3400" max="4600" step="10" class="w-full mt-1">
+        </label>
+        <label>
+          <span class="flex justify-between"><span class="text-muted">Дизель (сом/л)</span><span id="sim-diesel-val" class="tnum text-white"></span></span>
+          <input id="sim-diesel" type="range" min="80" max="115" step="0.5" class="w-full mt-1">
+        </label>
+        <label>
+          <span class="flex justify-between"><span class="text-muted">Тариф ЭЭ (сом/кВт·ч)</span><span id="sim-tariff-val" class="tnum text-white"></span></span>
+          <input id="sim-tariff" type="range" min="1.80" max="3.50" step="0.02" class="w-full mt-1">
+        </label>
+        <label>
+          <span class="flex justify-between"><span class="text-muted">Погода на перевалах (u)</span><span id="sim-weather-val" class="tnum text-white"></span></span>
+          <input id="sim-weather" type="range" min="-5" max="5" step="1" class="w-full mt-1">
+        </label>
+        <label>
+          <span class="flex justify-between"><span class="text-muted">Возраст API погоды (TTL = 6 ч)</span><span id="sim-age-weather-val" class="tnum text-white"></span></span>
+          <input id="sim-age-weather" type="range" min="1" max="24" step="1" class="w-full mt-1">
+        </label>
+        <label>
+          <span class="flex justify-between"><span class="text-muted">Доля новостей α</span><span id="sim-alpha-val" class="tnum text-white"></span></span>
+          <input id="sim-alpha" type="range" min="0.10" max="0.90" step="0.05" class="w-full mt-1">
+        </label>
+      </div>
+    </div>
+
+    <div class="card lg:col-span-5 p-6 flex flex-col justify-between">
+      <div>
+        <div class="flex justify-between items-baseline">
+          <span class="label">Результат симуляции</span>
+          <span id="sim-zone" class="text-sm font-medium">—</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-3">
+          <span id="sim-total" class="tnum text-5xl font-medium">—</span>
+          <span id="sim-diff" class="tnum text-sm text-muted"></span>
+        </div>
+        <div class="mt-4 grid grid-cols-3 gap-2 text-xs">
+          <div class="bg-raised rounded p-2.5"><span class="text-dim block">I<sub>нов</sub></span><span id="sim-inov" class="tnum text-sm font-medium">—</span></div>
+          <div class="bg-raised rounded p-2.5"><span class="text-dim block">I<sub>пок</sub></span><span id="sim-ipok" class="tnum text-sm font-medium">—</span></div>
+          <div class="bg-raised rounded p-2.5"><span class="text-dim block">TTL протухло</span><span id="sim-stale" class="tnum text-sm font-medium">—</span></div>
+        </div>
+      </div>
+      <div class="mt-4 pt-3 border-t border-line">
+        <p class="text-xs text-muted mb-2">Перенормированные веса <code class="text-yellow">v<sub>eff</sub></code>:</p>
+        <div id="sim-veff-list" class="grid grid-cols-2 gap-x-4 gap-y-1 text-xs tnum"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 05. МИНИ-ТЕСТЕР ЗАГОЛОВКА -->
+<section id="tester" class="py-12 border-t border-line scroll-mt-14">
+  <p class="section-num">05</p>
+  <h2 class="text-3xl font-light mt-1">Проверь свою новость</h2>
+  <p class="text-muted mt-2 mb-6 max-w-2xl">Проверка заголовка через <code class="text-yellow">compute_relevance_r</code> и <code class="text-yellow">has_negation_near</code> из <code class="text-yellow">index_engine.py</code>.</p>
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <div class="card lg:col-span-7 p-6">
+      <label for="headline" class="label">Заголовок новости</label>
+      <div class="mt-1.5 flex flex-col sm:flex-row gap-2">
+        <input id="headline" type="text" class="flex-1 bg-bg border border-line rounded-md px-3 py-2.5 text-sm focus:outline-none focus:border-orange" placeholder="Например: Минэнерго опровергло слухи об отключении электроэнергии в Таласе">
+        <button id="run-test" class="btn">Проверить</button>
+      </div>
+      <p class="label mt-4 mb-1.5">Быстрые примеры</p>
+      <ul id="examples" class="text-sm space-y-1"></ul>
+      <div id="trace" class="trace flex flex-wrap items-center gap-1.5 mt-6 text-xs text-dim">
+        <span data-stage="news">Новости</span>→<span data-stage="filter">Фильтр R</span>→<span data-stage="core">Ядро</span>→<span data-stage="nov">I<sub>нов</sub></span>→<span data-stage="index">I(t)</span>→<span data-stage="screen">Экран</span>
+      </div>
+    </div>
+
+    <div class="card lg:col-span-5 p-6">
+      <h3 class="font-medium">Результат проверки Уровня 1</h3>
+      <div id="assessment" class="mt-4 text-sm text-muted">Введите заголовок или выберите пример слева.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 06. ЛАБОРАТОРИЯ АНАЛИТИКИ -->
+<section id="analytics-lab" class="py-12 border-t border-line scroll-mt-14">
+  <p class="section-num">06</p>
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h2 class="text-3xl font-light mt-1">Лаборатория аналитики</h2>
+      <p class="text-muted mt-2 max-w-2xl">Проверка робастности (Median/MAD), устойчивости к весам (α × K), исторический бэктест и аудит качества данных.</p>
+    </div>
+    <div class="inline-flex flex-wrap gap-1.5 rounded-lg border border-line bg-surface p-1 text-xs" role="tablist">
+      <button class="lab-tab px-3 py-1.5 rounded font-medium bg-orange text-black" data-tab="robust">Робастность</button>
+      <button class="lab-tab px-3 py-1.5 rounded font-medium text-muted hover:text-white" data-tab="sensitivity">Чувствительность (α × K)</button>
+      <button class="lab-tab px-3 py-1.5 rounded font-medium text-muted hover:text-white" data-tab="backtest">Бэктест (4 кризиса)</button>
+      <button class="lab-tab px-3 py-1.5 rounded font-medium text-muted hover:text-white" data-tab="quality">Качество и дрейф</button>
+    </div>
+  </div>
+
+  <div class="card mt-6 p-6">
+    <!-- Tab 1: Робастность -->
+    <div id="lab-panel-robust" class="lab-panel space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm text-muted">Сравнение классического z-score (Mean / σ) и робастного (Median / 1,4826·MAD) с защитным полом <code class="text-yellow">σ_min</code>.</p>
+        <div id="lab-robust-summary" class="text-xs tnum bg-raised px-3 py-1.5 rounded border border-line"></div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs text-left border-collapse">
+          <thead>
+            <tr class="border-b border-line text-muted">
+              <th class="py-2 pr-4">Показатель</th>
+              <th class="py-2 pr-4">Текущее x</th>
+              <th class="py-2 pr-4">Classic: μ / σ<sub>eff</sub></th>
+              <th class="py-2 pr-4">Classic u</th>
+              <th class="py-2 pr-4">Robust: Med / σ<sub>MAD</sub></th>
+              <th class="py-2 pr-4">Robust u</th>
+              <th class="py-2">Пол σ<sub>min</sub></th>
+            </tr>
+          </thead>
+          <tbody id="lab-robust-tbody" class="tnum divide-y divide-line/60"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Tab 2: Чувствительность -->
+    <div id="lab-panel-sensitivity" class="lab-panel hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <span id="lab-sens-badge" class="text-xs px-3 py-1.5 rounded border"></span>
+        <span id="lab-sens-top3" class="text-xs text-muted"></span>
+      </div>
+      <div id="lab-sens-grid" class="overflow-x-auto"></div>
+      <div id="lab-sens-cats" class="flex flex-wrap gap-3 text-xs text-muted pt-2 border-t border-line"></div>
+    </div>
+
+    <!-- Tab 3: Бэктест -->
+    <div id="lab-panel-backtest" class="lab-panel hidden">
+      <div id="lab-backtest-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </div>
+
+    <!-- Tab 4: Качество и дрейф -->
+    <div id="lab-panel-quality" class="lab-panel hidden space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div id="lab-dq-gate" class="flex items-center gap-2 text-sm font-medium"></div>
+        <div id="lab-dq-kpis" class="flex flex-wrap gap-3 text-xs tnum"></div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-6 bg-raised rounded-lg p-4">
+          <p class="text-xs text-muted mb-3">Распределение оценок s (от −5 до +5)</p>
+          <div id="lab-dq-hist" class="space-y-1.5 text-xs tnum"></div>
+        </div>
+        <div class="lg:col-span-6 bg-raised rounded-lg p-4">
+          <p class="text-xs text-muted mb-2">Аномалии и предупреждения Quality Gates</p>
+          <div id="lab-dq-anomalies" class="space-y-2 text-xs"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 07. СХЕМА РАСЧЁТА ИНДЕКСА -->
+<section id="pipeline" class="py-12 border-t border-line scroll-mt-14">
+  <p class="section-num">07</p>
+  <h2 class="text-3xl font-light mt-1">Схема расчёта индекса</h2>
+  <p class="text-muted mt-2 mb-10 max-w-2xl">Наведите курсор на блок, чтобы увидеть связи. По клику блок плавно раскроется на месте с формулой, живым значением и пояснением.</p>
+  <div id="pipe" class="pipe">
+    <svg id="edges" aria-hidden="true">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#FF760D"/></marker>
+        <marker id="arrow-on" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#FCB018"/></marker>
+      </defs>
+      <g id="edge-layer"></g>
+      <g id="dot-layer"></g>
+    </svg>
+  </div>
+</section>
+
+</main>
+
+<footer class="border-t border-line py-6 text-center text-xs text-dim">
+  Альянс Алтын · Индекс влияния внешней среды I(t) · FastAPI + index_engine.py
+</footer>
+</div>
+
+<!-- Модальное окно Telegram-алертов -->
+<div id="tg-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="tg-modal-title">
+  <div class="card w-full max-w-lg p-6 space-y-4">
+    <div class="flex items-center justify-between">
+      <h3 id="tg-modal-title" class="text-lg font-medium">Telegram-алерты (двусторонний бот)</h3>
+      <button id="tg-close-btn" class="w-8 h-8 border border-line rounded-md hover:border-orange text-lg leading-none" aria-label="Закрыть">×</button>
+    </div>
+    <p id="tg-status-text" class="text-xs text-muted"></p>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+      <label class="block">
+        <span class="text-muted block mb-1">Bot Token</span>
+        <input id="tg-token-input" type="password" class="w-full bg-bg border border-line rounded px-2.5 py-2 text-white" placeholder="123456:ABC-DEF...">
+      </label>
+      <label class="block">
+        <span class="text-muted block mb-1">Chat ID</span>
+        <input id="tg-chat-input" type="text" class="w-full bg-bg border border-line rounded px-2.5 py-2 text-white" placeholder="-1001234567890">
+      </label>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button id="tg-save-btn" class="btn-ghost">Сохранить и проверить</button>
+      <button id="tg-test-btn" class="btn text-xs py-2 px-4">Отправить тестовый алерт</button>
+    </div>
+    <div id="tg-action-msg" class="text-xs text-yellow hidden"></div>
+    <div class="pt-3 border-t border-line">
+      <p class="text-xs text-muted mb-2">Превью карточки в Telegram:</p>
+      <div class="bg-[#182533] border border-[#2b3c4e] rounded-lg p-3.5 text-xs space-y-2.5">
+        <div id="tg-preview-body" class="leading-relaxed text-white/95"></div>
+        <div id="tg-preview-buttons" class="grid grid-cols-2 gap-1.5 pt-1"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = sel => document.querySelector(sel);
+const SVG_NS = 'http://www.w3.org/2000/svg';
+let currentMode = 'demo';
+let currentStatMode = 'classic';
+let feedViewMode = 'top5'; // 'top5' | 'all' | 'collapsed'
+let lastEventsList = [];
+let dashboardData = null;
+let chart = null;
+let backtestCharts = [];
+let openStage = null;
+let simTimer = null;
+
+function fmt(n, digits = 2) {
+  return Number(n).toLocaleString('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+function fmtSigned(n, digits = 2) {
+  const num = Number(n);
+  const s = fmt(Math.abs(num), digits);
+  return num > 0 ? `+${s}` : num < 0 ? `−${s}` : s;
+}
+function zoneColor(zoneOrVal) {
+  if (typeof zoneOrVal === 'string') {
+    if (zoneOrVal === 'Благоприятно') return '#00948D';
+    if (zoneOrVal === 'Спокойно') return '#FCB018';
+    if (zoneOrVal === 'Внимание') return '#FF760D';
+    return '#E22D00';
+  }
+  const v = Number(zoneOrVal);
+  if (v >= 1.0) return '#00948D';
+  if (v > -1.0) return '#FCB018';
+  if (v > -2.5) return '#FF760D';
+  return '#E22D00';
+}
+function centeredBar(val, max = 5) {
+  const pct = Math.min(50, Math.abs(val) / max * 50);
+  const left = val >= 0 ? 50 : 50 - pct;
+  const color = val >= 0 ? '#00948D' : '#E22D00';
+  return `<div class="bar"><i style="left:${left}%;width:${pct}%;background:${color}"></i></div>`;
+}
+
+async function apiGet(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+async function apiJson(url, method, body) {
+  const res = await fetch(url, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+function renderDashboard(d) {
+  dashboardData = d;
+  $('#mode-label').textContent = currentMode.toUpperCase();
+  $('#calc-date-label').textContent = d.calc_date;
+  $('#rules-version-label').textContent = d.rules_version;
+
+  if (currentMode === 'live' && d.last_sync) {
+    const ls = d.last_sync;
+    const det = ls.details || {};
+    const failedRss = (det.rss_logs || []).filter(r => r.status !== 'ok').map(r => r.source);
+    const failedApi = (det.api_results || []).filter(a => a.status !== 'ok').map(a => a.code);
+    const errs = [...failedRss, ...failedApi];
+    $('#live-sync-status').classList.remove('hidden');
+    $('#live-sync-status').innerHTML = `
+      <span>Последнее обновление: <strong class="text-white tnum">${String(ls.synced_at).slice(0, 19).replace('T', ' ')} UTC</strong></span>
+      <span>Новостей (R ≥ 0.30): <strong class="text-norm tnum">${ls.news_relevant}</strong> из ${ls.news_fetched}</span>
+      <span>Открытые API: <strong class="text-norm tnum">${ls.api_ok}/${ls.api_total}</strong></span>
+      ${errs.length ? `<span class="text-orange">Таймаут/ошибка: ${errs.join(', ')}</span>` : '<span class="text-norm">Все источники ответили</span>'}
+    `;
+  } else if (currentMode === 'live') {
+    $('#live-sync-status').classList.remove('hidden');
+    $('#live-sync-status').innerHTML = '<span>Live-данные ещё не синхронизировались. Нажмите «Подтянуть свежие данные».</span>';
+  } else {
+    $('#live-sync-status').classList.add('hidden');
+  }
+
+  const col = zoneColor(d.zone);
+  $('#kpi-value').textContent = fmtSigned(d.i_total, 2);
+  $('#kpi-value').style.color = col;
+  $('#kpi-zone').textContent = d.zone;
+  $('#kpi-zone').style.color = col;
+  const markerPct = Math.max(0, Math.min(100, (d.i_total + 5) * 10));
+  $('#kpi-marker').style.left = `${markerPct}%`;
+
+  const hist = d.history_30d || [];
+  if (hist.length >= 2) {
+    const prev = hist[hist.length - 2].i_total;
+    $('#kpi-delta-prev').innerHTML = `За сутки <span class="tnum">${fmtSigned(d.i_total - prev, 2)}</span> · вчера <span class="tnum">${fmtSigned(prev, 2)}</span>`;
+  }
+
+  $('#kpi-formula').textContent = `= ${fmt(d.alpha, 2)} · (${fmtSigned(d.i_nov, 2)}) + ${fmt(1 - d.alpha, 2)} · (${fmtSigned(d.i_pok, 2)}) = ${fmtSigned(d.i_total, 2)}`;
+  $('#news-part').textContent = `${fmtSigned(d.i_nov, 2)} → вклад ${fmtSigned(d.alpha * d.i_nov, 2)}`;
+  $('#ind-part').textContent = `${fmtSigned(d.i_pok, 2)} → вклад ${fmtSigned((1 - d.alpha) * d.i_pok, 2)}`;
+  $('#news-bar').innerHTML = centeredBar(d.i_nov);
+  $('#ind-bar').innerHTML = centeredBar(d.i_pok);
+
+  $('#kpi-risk-sum').textContent = fmtSigned(d.risk_sum, 2);
+  $('#kpi-opp-sum').textContent = fmtSigned(d.opp_sum, 2);
+  $('#kpi-attrib-delta').textContent = Number(d.attrib_delta).toFixed(6);
+
+  const ttlOk = d.stale_api_cnt === 0;
+  const ttlText = ttlOk ? `OK · ${d.fresh_api_cnt}/${d.total_api_cnt}` : `TTL ПРОТУХ · ${d.fresh_api_cnt}/${d.total_api_cnt}`;
+  $('#kpi-ttl-status').textContent = ttlText;
+  $('#kpi-ttl-status').style.color = ttlOk ? '#00948D' : '#FF760D';
+
+  const syncBtn = $('#sync-live-btn');
+  if (syncBtn) {
+    syncBtn.title = d.last_sync
+      ? `Последнее обновление: ${String(d.last_sync.synced_at).slice(0, 19).replace('T', ' ')} UTC`
+      : 'Подтянуть свежие данные из RSS и открытых API';
+  }
+
+  if (d.alert_48h > 0) {
+    $('#alert-banner').classList.remove('hidden');
+    $('#alert-banner-text').textContent = `активных событий |s| ≥ 4 за последние 48 ч: ${d.alert_48h}`;
+  } else {
+    $('#alert-banner').classList.add('hidden');
+  }
+
+  // Топ-6 событий
+  $('#top-events').innerHTML = d.top_events.length
+    ? d.top_events.map(e => `
+      <div class="bg-raised rounded-lg p-3 flex items-start gap-3">
+        <span class="tnum text-sm font-semibold w-12 shrink-0" style="color:${e.contrib_i < 0 ? '#E22D00' : '#00948D'}">${fmtSigned(e.contrib_i, 2)}</span>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm leading-snug">${e.canonical_title}</p>
+          <p class="text-xs text-muted mt-1">${e.event_date} · s = ${fmtSigned(e.score_s, 0)} · ${e.departments_str || 'Общее'}</p>
+        </div>
+      </div>`).join('')
+    : '<p class="text-sm text-muted">Активных вкладов нет.</p>';
+
+  // 6 показателей
+  $('#ind-total').textContent = fmtSigned(d.i_pok, 2);
+  const manualCodes = new Set(['gold_usd', 'diesel_kgs', 'tariff_ee']);
+  $('#indicators').innerHTML = d.indicators.map(ind => `
+    <div class="bg-raised rounded-lg p-3.5 border ${ind.is_stale ? 'border-orange/60' : 'border-transparent'}">
+      <div class="flex justify-between items-baseline text-xs">
+        <span class="text-muted">${ind.indicator_name}</span>
+        <span class="tnum ${ind.is_stale ? 'text-orange' : 'text-dim'}">${ind.is_stale ? 'TTL!' : `${ind.age_hours}/${ind.ttl_hours}ч`}</span>
+      </div>
+      <div class="mt-1 flex justify-between items-baseline">
+        <span class="tnum text-base font-medium">${ind.value_display}</span>
+        <span class="tnum text-xs" style="color:${ind.contrib_i < 0 ? '#E22D00' : '#00948D'}">ΔI ${fmtSigned(ind.contrib_i, 2)}</span>
+      </div>
+      <div class="mt-2">${centeredBar(ind.score_u)}</div>
+      <div class="flex justify-between text-[11px] text-dim mt-1 tnum">
+        <span>u = ${fmtSigned(ind.score_u, 2)}</span>
+        <span>v<sub>eff</sub> = ${fmt(ind.v_eff, 2)} (база ${fmt(ind.v_base, 2)})</span>
+      </div>
+      ${currentMode === 'live' && manualCodes.has(ind.indicator_code) ? `
+      <div class="mt-2 pt-2 border-t border-line flex items-center gap-1.5">
+        <input type="number" step="any" class="manual-ind-input w-24 bg-bg border border-line rounded px-2 py-1 text-xs tnum" data-code="${ind.indicator_code}" value="${ind.value_num ?? ''}">
+        <button class="btn-ghost manual-ind-btn text-[11px]" data-code="${ind.indicator_code}">Обновить</button>
+      </div>` : ''}
+    </div>`).join('');
+
+  document.querySelectorAll('.manual-ind-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const code = btn.dataset.code;
+      const inp = document.querySelector(`.manual-ind-input[data-code="${code}"]`);
+      if (!inp || !inp.value) return;
+      await apiJson('/api/indicators/manual', 'POST', { indicator_code: code, value_num: Number(inp.value) });
+      await refreshAll();
+    });
+  });
+
+  // Фильтр отделов
+  const deptSel = $('#filter-dept');
+  const prevDept = deptSel.value;
+  deptSel.innerHTML = '<option value="">Все подразделения</option>' +
+    d.departments.map(dep => `<option value="${dep}">${dep}</option>`).join('');
+  deptSel.value = prevDept;
+
+  // Нагрузка по подразделениям (кликабельные карточки -> фильтр ленты)
+  $('#departments-grid').innerHTML = (d.department_loads || []).map(item => {
+    const v = item.load;
+    const bg = v < -0.1 ? 'rgba(226,45,0,0.16)' : v > 0.1 ? 'rgba(0,148,141,0.16)' : '#1b1b1b';
+    return `<button type="button" class="dept-card text-left rounded-lg p-3 border border-line" data-dept="${item.department}" style="background:${bg}">
+      <p class="text-xs text-muted truncate" title="${item.department}">${item.department}</p>
+      <p class="tnum font-medium mt-1" style="color:${v < 0 ? '#E22D00' : v > 0 ? '#00948D' : '#ececec'}">${fmtSigned(v, 2)}</p>
+    </button>`;
+  }).join('');
+
+  document.querySelectorAll('#departments-grid .dept-card').forEach(card => {
+    card.addEventListener('click', async () => {
+      const dept = card.dataset.dept || '';
+      $('#filter-dept').value = dept;
+      await loadEvents();
+      $('#feed-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+
+  renderChart30d(hist, d.forecast_7d || []);
+  renderSmartSignals(d);
+  initSimulatorFromDashboard(d);
+  updatePipelineLive(d);
+}
+
+function renderSmartSignals(d) {
+  const cascades = d.compound_risks || [];
+  $('#cascades-count').textContent = cascades.length ? `${cascades.length} сработало` : 'чисто';
+  $('#cascades-count').style.color = cascades.length ? '#E22D00' : '#00948D';
+  $('#cascades-list').innerHTML = cascades.length
+    ? cascades.map(c => `
+      <div class="rounded-lg p-3 border ${c.severity === 'Критично' ? 'border-alarm/60 bg-alarm/10' : 'border-orange/50 bg-orange/10'}">
+        <div class="flex justify-between items-baseline">
+          <span class="font-medium text-sm text-white">${c.title}</span>
+          <span class="px-1.5 py-0.5 rounded text-[11px] font-medium ${c.severity === 'Критично' ? 'bg-alarm/20 text-alarm' : 'bg-orange/20 text-orange'}">${c.severity}</span>
+        </div>
+        <ul class="mt-1.5 space-y-0.5 text-muted">${c.triggers.map(t => `<li>• ${t}</li>`).join('')}</ul>
+        <p class="mt-2 text-white/90"><span class="text-yellow">Действие:</span> ${c.action}</p>
+      </div>`).join('')
+    : '<p class="text-muted">Опасных сочетаний событий и показателей не обнаружено.</p>';
+
+  const checks = d.sensor_cross_checks || [];
+  const badge = st => {
+    if (st === 'early_warning') return '<span class="px-1.5 py-0.5 rounded bg-orange/20 text-orange">Опережающий сигнал</span>';
+    if (st === 'confirmed') return '<span class="px-1.5 py-0.5 rounded bg-norm/20 text-norm">Подтверждено</span>';
+    if (st === 'mismatch') return '<span class="px-1.5 py-0.5 rounded bg-alarm/20 text-alarm">Расхождение</span>';
+    return '<span class="px-1.5 py-0.5 rounded bg-raised text-muted">Штатно</span>';
+  };
+  $('#crosscheck-list').innerHTML = checks.map(ch => `
+    <div class="bg-raised rounded-lg p-3 flex items-start justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="font-medium text-white">${ch.sensor}</span>
+          ${badge(ch.status)}
+        </div>
+        <p class="text-muted mt-1">${ch.message}</p>
+      </div>
+      <span class="tnum text-dim shrink-0">${ch.sensor_value}</span>
+    </div>`).join('');
+}
+
+const todayDividerPlugin = {
+  id: 'todayDivider',
+  afterDatasetsDraw(c) {
+    const idx = c.config._todayIdx;
+    if (idx == null || idx < 0) return;
+    const { ctx, chartArea: area, scales: { x } } = c;
+    const xPos = x.getPixelForValue(idx);
+    if (!Number.isFinite(xPos)) return;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(252,176,24,0.45)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(xPos, area.top);
+    ctx.lineTo(xPos, area.bottom);
+    ctx.stroke();
+    ctx.fillStyle = '#FCB018';
+    ctx.font = '11px Onest, sans-serif';
+    ctx.fillText('Сегодня', xPos + 4, area.top + 12);
+    ctx.restore();
+  },
+};
+
+function renderChart30d(hist, forecast7d = []) {
+  const canvas = $('#chart');
+  if (!canvas || typeof Chart === 'undefined') return;
+  const histLabels = hist.map(r => r.calc_date.slice(5));
+  const fcLabels = forecast7d.map(r => r.calc_date.slice(5));
+  const labels = [...histLabels, ...fcLabels];
+  const nHist = hist.length;
+  const nFc = forecast7d.length;
+
+  const padNulls = arr => [...arr, ...Array(nFc).fill(null)];
+  const fcSeries = (key) => {
+    if (!nHist || !nFc) return [];
+    const anchor = Number(hist[nHist - 1][key].toFixed(3));
+    return [...Array(nHist - 1).fill(null), anchor, ...forecast7d.map(r => Number(r[key].toFixed(3)))];
+  };
+
+  const data = {
+    labels,
+    datasets: [
+      { label: 'I(t)', data: padNulls(hist.map(r => Number(r.i_total.toFixed(3)))), borderColor: '#FCB018', borderWidth: 2.5, tension: 0.25, pointRadius: 2 },
+      { label: 'Iнов(t)', data: padNulls(hist.map(r => Number(r.i_nov.toFixed(3)))), borderColor: '#FF760D', borderWidth: 1.5, borderDash: [5, 4], tension: 0.25, pointRadius: 0 },
+      { label: 'Iпок(t)', data: padNulls(hist.map(r => Number(r.i_pok.toFixed(3)))), borderColor: '#00948D', borderWidth: 1.5, borderDash: [2, 3], tension: 0.25, pointRadius: 0 },
+      ...(nFc ? [
+        { label: 'I(t) прогноз +7д', data: fcSeries('i_total'), borderColor: 'rgba(252,176,24,0.75)', borderWidth: 2, borderDash: [6, 4], tension: 0.25, pointRadius: 2 },
+        { label: 'Iнов(t) прогноз +7д', data: fcSeries('i_nov'), borderColor: 'rgba(255,118,13,0.6)', borderWidth: 1.4, borderDash: [3, 3], tension: 0.25, pointRadius: 0 },
+      ] : []),
+    ],
+  };
+  if (chart) {
+    chart.config._todayIdx = nHist - 1;
+    chart.data = data;
+    chart.update();
+    return;
+  }
+  Chart.defaults.font.family = 'Onest';
+  Chart.defaults.color = '#8a8a8a';
+  chart = new Chart(canvas, {
+    type: 'line',
+    data,
+    plugins: [todayDividerPlugin],
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      scales: {
+        y: { min: -5, max: 5, ticks: { stepSize: 1 }, grid: { color: '#1f1f1f' } },
+        x: { grid: { display: false } },
+      },
+      plugins: {
+        legend: { position: 'bottom', align: 'start', labels: { boxWidth: 14, boxHeight: 2, font: { size: 11 } } },
+        tooltip: {
+          backgroundColor: '#1b1b1b', borderColor: 'rgba(255,118,13,.5)', borderWidth: 1,
+          filter: item => item.raw != null,
+          callbacks: { label: item => ` ${item.dataset.label}: ${fmtSigned(item.raw, 2)}` },
+        },
+      },
+    },
+  });
+  chart.config._todayIdx = nHist - 1;
+  chart.update();
+}
+
+// --- Симулятор ---
+function initSimulatorFromDashboard(d) {
+  const byCode = Object.fromEntries(d.indicators.map(i => [i.indicator_code, i]));
+  $('#sim-gold').value = byCode.gold_usd?.value_num ?? 3900;
+  $('#sim-diesel').value = byCode.diesel_kgs?.value_num ?? 98;
+  $('#sim-tariff').value = byCode.tariff_ee?.value_num ?? 2.24;
+  $('#sim-weather').value = byCode.weather_pass?.rule_u ?? -2;
+  $('#sim-age-weather').value = byCode.weather_pass?.age_hours ?? 1;
+  $('#sim-alpha').value = d.alpha ?? 0.60;
+  syncSimLabels();
+  runSimulation();
+}
+
+function syncSimLabels() {
+  $('#sim-gold-val').textContent = `${$('#sim-gold').value} $/унц`;
+  $('#sim-diesel-val').textContent = `${$('#sim-diesel').value} сом/л`;
+  $('#sim-tariff-val').textContent = `${Number($('#sim-tariff').value).toFixed(2)} сом`;
+  $('#sim-weather-val').textContent = `u = ${fmtSigned(Number($('#sim-weather').value), 0)}`;
+  $('#sim-age-weather-val').textContent = `${$('#sim-age-weather').value} ч`;
+  $('#sim-alpha-val').textContent = Number($('#sim-alpha').value).toFixed(2);
+}
+
+async function runSimulation() {
+  syncSimLabels();
+  const payload = {
+    mode: currentMode,
+    stat_mode: currentStatMode,
+    gold_usd: Number($('#sim-gold').value),
+    diesel_kgs: Number($('#sim-diesel').value),
+    tariff_ee: Number($('#sim-tariff').value),
+    weather_pass: Number($('#sim-weather').value),
+    age_hours: { weather_pass: Number($('#sim-age-weather').value) },
+    alpha: Number($('#sim-alpha').value),
+  };
+  const res = await apiJson('/api/simulate', 'POST', payload);
+  $('#sim-total').textContent = fmtSigned(res.i_total, 2);
+  $('#sim-total').style.color = zoneColor(res.zone);
+  $('#sim-zone').textContent = res.zone;
+  $('#sim-zone').style.color = zoneColor(res.zone);
+  const diff = dashboardData ? res.i_total - dashboardData.i_total : 0;
+  $('#sim-diff').textContent = `(${fmtSigned(diff, 2)} к базе)`;
+  $('#sim-inov').textContent = fmtSigned(res.i_nov, 2);
+  $('#sim-ipok').textContent = fmtSigned(res.i_pok, 2);
+  $('#sim-stale').textContent = `${res.stale_api_cnt} из 6`;
+  $('#sim-stale').style.color = res.stale_api_cnt > 0 ? '#FF760D' : '#00948D';
+  $('#sim-veff-list').innerHTML = res.indicators.map(ind => `
+    <div class="flex justify-between">
+      <span class="${ind.is_stale ? 'text-orange' : 'text-muted'}">${ind.indicator_code}${ind.is_stale ? ' (TTL!)' : ''}</span>
+      <span>${fmt(ind.v_eff, 3)}</span>
+    </div>`).join('');
+}
+
+// --- Лента событий и обратная связь ---
+function renderEventCard(ev) {
+  const isResolved = ev.status === 'resolved';
+  return `
+    <div class="card p-4 ${isResolved ? 'opacity-65' : ''}" data-cid="${ev.cluster_id}">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex-1 min-w-0">
+          <div class="flex flex-wrap items-center gap-2 text-xs mb-1">
+            <span class="tnum text-muted">${ev.event_date}</span>
+            <span class="px-1.5 py-0.5 rounded bg-raised text-muted">${ev.primary_source} (${ev.max_source_type})</span>
+            <span class="px-1.5 py-0.5 rounded ${ev.tone === 'Риск' ? 'bg-alarm/15 text-alarm' : ev.tone === 'Возможность' ? 'bg-norm/15 text-norm' : 'bg-raised text-muted'}">${ev.tone} · s=${fmtSigned(ev.score_s, 0)}</span>
+            <span class="px-1.5 py-0.5 rounded ${isResolved ? 'bg-norm/20 text-norm' : 'bg-orange/20 text-orange'}">${ev.status}</span>
+            ${ev.covered_by_indicator ? '<span class="px-1.5 py-0.5 rounded bg-raised text-yellow">учтено показателем</span>' : ''}
+          </div>
+          <p class="font-medium text-sm">${ev.canonical_title}</p>
+          <p class="text-xs text-muted mt-1">${ev.explanation}</p>
+          <p class="text-xs text-dim mt-1">Подразделения: ${ev.departments_str || '—'}</p>
+        </div>
+        <div class="flex flex-col items-end gap-2 shrink-0">
+          <span class="tnum text-base font-medium" style="color:${ev.contrib_i < 0 ? '#E22D00' : ev.contrib_i > 0 ? '#00948D' : '#A7A7A7'}">ΔI ${fmtSigned(ev.contrib_i, 3)}</span>
+          <div class="flex gap-2">
+            <button class="btn-ghost toggle-status-btn" data-id="${ev.cluster_id}">
+              ${isResolved ? 'Вернуть в active' : 'Отметить как resolved'}
+            </button>
+            <button class="btn-ghost open-fb-btn" data-id="${ev.cluster_id}">Оценка неверна</button>
+          </div>
+        </div>
+      </div>
+      <div id="fb-form-${ev.cluster_id}" class="hidden mt-3 pt-3 border-t border-line grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+        <input type="text" class="fb-login bg-bg border border-line rounded px-2.5 py-1.5" value="analyst_1" placeholder="Логин">
+        <select class="fb-s bg-bg border border-line rounded px-2.5 py-1.5">
+          ${[-5,-4,-3,-2,-1,0,1,2,3,4,5].map(v => `<option value="${v}" ${v === ev.score_s ? 'selected' : ''}>Ожидаемое s = ${v}</option>`).join('')}
+        </select>
+        <input type="text" class="fb-comment sm:col-span-2 bg-bg border border-line rounded px-2.5 py-1.5" placeholder="Комментарий аналитика...">
+        <div class="sm:col-span-4 flex justify-end gap-2">
+          <button class="btn-ghost fb-submit-btn" data-id="${ev.cluster_id}">Сохранить правку</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+function updateFeedChrome() {
+  const total = lastEventsList.length;
+  const topCount = Math.min(5, total);
+  const shown = feedViewMode === 'collapsed' ? 0 : (feedViewMode === 'all' ? total : topCount);
+
+  $('#feed-counter').textContent = `Показано ${shown} из ${total}`;
+  $('#feed-collapse-btn').textContent = feedViewMode === 'collapsed' ? 'Развернуть ленту' : 'Свернуть ленту';
+  $('#feed-body-wrap').classList.toggle('open', feedViewMode !== 'collapsed');
+  $('#events-extra-wrap').classList.toggle('open', feedViewMode === 'all');
+
+  const moreBtn = $('#feed-more-btn');
+  if (total > 5 && feedViewMode !== 'collapsed') {
+    moreBtn.classList.remove('hidden');
+    moreBtn.textContent = feedViewMode === 'all' ? 'Свернуть до топ-5' : `Показать все события (ещё ${total - 5})`;
+  } else {
+    moreBtn.classList.add('hidden');
+  }
+}
+
+async function loadEvents() {
+  const hasFilter = Boolean($('#filter-dept').value || $('#filter-status').value || $('#filter-tone').value);
+  if (hasFilter) {
+    feedViewMode = 'all';
+  } else if (feedViewMode !== 'collapsed') {
+    feedViewMode = 'top5';
+  }
+
+  const params = new URLSearchParams();
+  params.set('mode', currentMode);
+  if ($('#filter-dept').value) params.set('department', $('#filter-dept').value);
+  if ($('#filter-status').value) params.set('status', $('#filter-status').value);
+  if ($('#filter-tone').value) params.set('tone', $('#filter-tone').value);
+  const data = await apiGet(`/api/events?${params.toString()}`);
+  lastEventsList = data.events || [];
+
+  $('#events-list').innerHTML = lastEventsList.slice(0, 5).map(renderEventCard).join('');
+  $('#events-extra').innerHTML = lastEventsList.slice(5).map(renderEventCard).join('');
+  updateFeedChrome();
+
+  document.querySelectorAll('.toggle-status-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      await apiJson(`/api/events/${btn.dataset.id}/status`, 'PATCH', {});
+      await refreshAll();
+    });
+  });
+  document.querySelectorAll('.open-fb-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      $(`#fb-form-${btn.dataset.id}`).classList.toggle('hidden');
+    });
+  });
+  document.querySelectorAll('.fb-submit-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const box = $(`#fb-form-${btn.dataset.id}`);
+      const res = await apiJson('/api/feedback', 'POST', {
+        cluster_id: Number(btn.dataset.id),
+        analyst_login: box.querySelector('.fb-login').value || 'analyst',
+        expected_rel: true,
+        expected_s: Number(box.querySelector('.fb-s').value),
+        expected_depts: [],
+        comment: box.querySelector('.fb-comment').value,
+      });
+      box.classList.add('hidden');
+      renderFeedbackList(res.feedback_list);
+    });
+  });
+}
+
+function renderFeedbackList(list) {
+  if (!list || !list.length) {
+    $('#feedback-list').innerHTML = 'Пока правок нет.';
+    return;
+  }
+  $('#feedback-list').innerHTML = list.map(f => `
+    <div class="bg-raised rounded p-2.5 flex justify-between gap-3">
+      <div><span class="text-white">#${f.cluster_id}</span> · ${f.canonical_title || ''} — <span class="text-yellow">ожидалось s=${f.expected_s}</span> (${f.comment || 'без комментария'})</div>
+      <div class="tnum text-dim shrink-0">${f.analyst_login}</div>
+    </div>`).join('');
+}
+
+// --- Мини-тестер заголовка ---
+const TEST_EXAMPLES = [
+  'Спортсмен из Кыргызстана выиграл золото на полумарафоне в КНР',
+  'В Таласе прошла спартакиада по борьбе, разыграли золото',
+  'Альянс Алтын поддержала футбольный турнир в Таласе',
+  'Минэнерго опровергло слухи о веерных отключениях электроэнергии',
+  'В Кыргызстане ввели веерные отключения электроэнергии',
+  'На перевале Отмок сошла лавина, трасса перекрыта',
+];
+
+async function runHeadlineTest() {
+  const title = $('#headline').value.trim();
+  if (!title) return;
+  const res = await apiJson('/api/test-headline', 'POST', { title });
+  const passColor = res.passed_threshold ? '#00948D' : '#E22D00';
+  const sColor = res.s < 0 ? '#E22D00' : res.s > 0 ? '#00948D' : '#A7A7A7';
+  const catsEntries = Object.entries(res.cats || {}).filter(([, v]) => v > 0);
+  $('#assessment').innerHTML = `
+    <p class="text-white">«${res.title}»</p>
+    <dl class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
+      <div><dt class="text-xs text-dim">Релевантность R</dt><dd class="mt-0.5 tnum text-lg font-medium" style="color:${passColor}">${fmt(res.R, 2)}</dd></div>
+      <div><dt class="text-xs text-dim">Порог 0.30</dt><dd class="mt-0.5 font-medium" style="color:${passColor}">${res.passed_threshold ? 'Прошёл' : 'Отсеян'}</dd></div>
+      <div><dt class="text-xs text-dim">Оценка s</dt><dd class="mt-0.5 tnum text-lg font-medium" style="color:${sColor}">${fmtSigned(res.s, 0)} (${res.tone})</dd></div>
+      <div><dt class="text-xs text-dim">Стоп / Отрицание</dt><dd class="mt-0.5 text-white">${res.hard_stop_triggered ? 'Стоп-тема' : res.negation_detected ? 'Отрицание!' : res.third_party_neutralized ? 'Чужая комп.' : 'Нет'}</dd></div>
+    </dl>
+    ${catsEntries.length ? `<p class="mt-3 text-xs text-muted">Категории: ${catsEntries.map(([k, v]) => `<span class="text-white">${k}=${v}</span>`).join(', ')}</p>` : ''}
+    ${(res.departments && res.departments.length) ? `<p class="mt-1 text-xs text-muted">Подразделения: <span class="text-white">${res.departments.join('; ')}</span></p>` : ''}
+    <p class="mt-3 text-xs text-muted leading-relaxed">${res.explanation}</p>`;
+  playRoute(res.passed_threshold ? ['e1', 'e2', 'e6', 'e7', 'e10'] : ['e1', 'e3']);
+}
+
+// --- Интерактивная схема расчёта (встроенный аккордеон внутри блока) ---
+const STAGES_DATA = {
+  news: {
+    num: '01', col: 1, row: 1, title: 'Новости', subtitle: 'События из БД',
+    formula: 'RSS + Google News → дедупликация 72 ч (Жаккар ≥ 0,35)',
+    desc: 'Собирает публикации из СМИ и официальных источников и объединяет дубли в один кластер с учётом числа СМИ.',
+    live: d => d.mode === 'live' ? `${d.last_sync?.news_relevant ?? 0} релев. событий` : '20 событий из БД',
+  },
+  filter: {
+    num: '02', col: 2, row: 1, title: 'Фильтр R ≥ 0.30', subtitle: 'стоп-темы и отрицания',
+    formula: 'R = min(1; Σ w_групп); стоп-тема → R = 0; окно ±4 токена',
+    desc: 'Отсекает спорт и шоу-бизнес (даже со словом «золото») и ловит опровержения вроде «не планируется», чтобы не плодить ложные риски.',
+    live: () => 'порог R ≥ 0,30',
+  },
+  noise: {
+    num: '03', col: 2, row: 2, title: 'Отсев шума', subtitle: 'R < 0.30', deadEnd: true,
+    formula: 'R < 0,30 ⇒ s = 0, вклад = 0',
+    desc: 'Нерелевантные новости не попадают в расчёт индекса, но остаются доступными для аудита фильтра.',
+    live: () => 'влияние 0',
+  },
+  quality: {
+    num: '04', col: 2, row: 3, title: 'Вес и доверие', subtitle: 'q, m, W, T½',
+    formula: 'q ∈ {1,0; 0,9; 0,6} · m = min(1,3; 1 + 0,15·ln n)',
+    desc: 'Учитывает надёжность источника и число подтверждений, а также задаёт период полураспада T½ по категории события.',
+    live: d => d.rules_version || 'rules_v1.0',
+  },
+  core: {
+    num: '05', col: 3, row: 1, title: 'Ядро Уровня 1', subtitle: 'g(s) · q · m · W · decay',
+    formula: 'cᵢ = g(s)·q·m·W·2^(−Δt/T½), где g(s) = sign(s)·|s|^1,5/√5',
+    desc: 'Переводит силу события в нелинейный вклад с экспоненциальным затуханием и обнуляет закрытые (resolved) инциденты.',
+    live: d => `S = ${fmtSigned(d.s_nov_raw, 2)}`,
+  },
+  nov: {
+    num: '06', col: 4, row: 1, title: 'Новостная часть Iнов', subtitle: '5 · tanh(S / K)',
+    formula: 'Iнов = 5 · tanh(S / 9,0)',
+    desc: 'Плавно сжимает суммарный новостной импульс в диапазон (−5; +5), защищая индекс от зашкаливания при шквале новостей.',
+    live: d => `Iнов = ${fmtSigned(d.i_nov, 2)}`,
+  },
+  ext: {
+    num: '07', col: 3, row: 3, title: 'Внешние показатели', subtitle: '6 рядов + TTL',
+    formula: 'z = (x − μ₉₀) / max(σ₉₀, σ_min); при age > TTL ⇒ v_eff = 0',
+    desc: 'Защищает от деления на ноль при затишье рынка (σ_min) и автоматически обнуляет устаревшие API с перенормировкой весов.',
+    live: d => `${d.fresh_api_cnt}/${d.total_api_cnt} свежих`,
+  },
+  pok: {
+    num: '08', col: 4, row: 3, title: 'Показатели Iпок', subtitle: 'Σ v_eff · u',
+    formula: 'Iпок = Σ v_eff,ⱼ · uⱼ (Σ v_eff = 1,0)',
+    desc: 'Сводит 6 рыночных и природных рядов (золото, дизель, USD/KGS, тариф, погода, сейсмика) в единую оценку от −5 до +5.',
+    live: d => `Iпок = ${fmtSigned(d.i_pok, 2)}`,
+  },
+  index: {
+    num: '09', col: 4, row: 2, title: 'Индекс I(t)', subtitle: 'α·Iнов + (1−α)·Iпок', main: true,
+    formula: 'I(t) = α · Iнов + (1 − α) · Iпок',
+    desc: 'Объединяет быструю реакцию новостей (60%) и объективные макро/природные показатели (40%), не давая шуму раскачивать итог.',
+    live: d => `I(t) = ${fmtSigned(d.i_total, 2)}`,
+  },
+  screen: {
+    num: '10', col: 5, row: 2, title: 'Экран руководителя', subtitle: 'Δ = 0.000000',
+    formula: 'Σ вкладов − I(t) = 0,000000; алерт при |s| ≥ 4 за 48 ч',
+    desc: 'Гарантирует точное разложение индекса по каждому событию и показателю и подсвечивает критические риски за 48 часов.',
+    live: d => d.zone,
+  },
+};
+const EDGES = [
+  { id: 'e1', from: 'news', to: 'filter', fromSide: 'r', toSide: 'l', label: 'RSS' },
+  { id: 'e2', from: 'filter', to: 'core', fromSide: 'r', toSide: 'l', label: 'R ≥ 0.30' },
+  { id: 'e3', from: 'filter', to: 'noise', fromSide: 'b:.3', toSide: 't:.3', label: 'шум' },
+  { id: 'e4', from: 'quality', to: 'filter', fromSide: 'l:.3', toSide: 'b:.82', label: 'правила' },
+  { id: 'e5', from: 'quality', to: 'core', fromSide: 't', toSide: 'b', label: 'веса' },
+  { id: 'e6', from: 'core', to: 'nov', fromSide: 'r', toSide: 'l', label: 'S' },
+  { id: 'e7', from: 'nov', to: 'index', fromSide: 'b', toSide: 't', label: '× α' },
+  { id: 'e8', from: 'ext', to: 'pok', fromSide: 'r', toSide: 'l', label: 'z / rule' },
+  { id: 'e9', from: 'pok', to: 'index', fromSide: 't', toSide: 'b', label: '× (1−α)' },
+  { id: 'e10', from: 'index', to: 'screen', fromSide: 'r', toSide: 'l', label: 'витрины' },
+];
+
+let pipeObserver = null;
+let edgeAnimTimer = null;
+
+function syncEdgesDuringTransition() {
+  if (edgeAnimTimer) cancelAnimationFrame(edgeAnimTimer);
+  const start = performance.now();
+  function step(now) {
+    drawEdges();
+    if (now - start < 290) {
+      edgeAnimTimer = requestAnimationFrame(step);
+    }
+  }
+  edgeAnimTimer = requestAnimationFrame(step);
+}
+
+function buildPipeline() {
+  const pipe = $('#pipe');
+  for (const id of Object.keys(STAGES_DATA)) {
+    const st = STAGES_DATA[id];
+    const node = document.createElement('button');
+    node.type = 'button';
+    node.className = 'node' + (st.main ? ' main' : '') + (st.deadEnd ? ' dead-end' : '');
+    node.dataset.id = id;
+    node.setAttribute('aria-expanded', 'false');
+    node.style.setProperty('--c', st.col);
+    node.style.setProperty('--r', st.row);
+    node.innerHTML = `
+      <span class="open-icon" aria-hidden="true">↗</span>
+      <span class="block text-xs text-orange tnum">${st.num}</span>
+      <span class="block font-medium mt-0.5 pr-4">${st.title}</span>
+      <span class="block text-xs text-muted mt-0.5">${st.subtitle}</span>
+      <span class="live block text-xs text-yellow tnum mt-2 pt-2 border-t border-line"></span>
+      <div class="node-accordion">
+        <div class="node-accordion-inner">
+          <div class="mt-3 pt-3 border-t border-line space-y-2 text-xs text-left">
+            <div class="bg-bg/80 border-l-2 border-orange px-2.5 py-1.5 rounded-r tnum text-white/90">${st.formula}</div>
+            <div class="text-muted leading-relaxed">${st.desc}</div>
+          </div>
+        </div>
+      </div>`;
+    node.addEventListener('click', () => toggleStage(id));
+    node.addEventListener('mouseenter', () => highlightStage(id));
+    node.addEventListener('mouseleave', () => highlightStage(null));
+    pipe.appendChild(node);
+  }
+
+  if (typeof ResizeObserver !== 'undefined') {
+    pipeObserver = new ResizeObserver(() => requestAnimationFrame(drawEdges));
+    pipeObserver.observe(pipe);
+    pipe.querySelectorAll('.node').forEach(n => pipeObserver.observe(n));
+  }
+}
+
+function toggleStage(id) {
+  const nextId = openStage === id ? null : id;
+  openStage = nextId;
+  document.querySelectorAll('#pipe .node').forEach(node => {
+    const isOpen = node.dataset.id === openStage;
+    node.classList.toggle('expanded', isOpen);
+    node.setAttribute('aria-expanded', String(isOpen));
+    const icon = node.querySelector('.open-icon');
+    if (icon) icon.textContent = isOpen ? '×' : '↗';
+  });
+  syncEdgesDuringTransition();
+}
+
+function updatePipelineLive(d) {
+  document.querySelectorAll('.node').forEach(node => {
+    node.querySelector('.live').textContent = STAGES_DATA[node.dataset.id].live(d);
+  });
+  requestAnimationFrame(drawEdges);
+}
+
+function anchorPoint(el, spec, origin) {
+  const rect = el.getBoundingClientRect();
+  const [side, frac] = spec.split(':');
+  const f = frac ? Number(frac) : 0.5;
+  const x = rect.left - origin.left;
+  const y = rect.top - origin.top;
+  switch (side) {
+    case 'r': return { x: x + rect.width + 3, y: y + rect.height * f, dx: 1, dy: 0 };
+    case 'l': return { x: x - 3, y: y + rect.height * f, dx: -1, dy: 0 };
+    case 't': return { x: x + rect.width * f, y: y - 3, dx: 0, dy: -1 };
+    default: return { x: x + rect.width * f, y: y + rect.height + 3, dx: 0, dy: 1 };
+  }
+}
+
+function drawEdges() {
+  const layer = $('#edge-layer');
+  if (!layer) return;
+  layer.innerHTML = '';
+  if (window.innerWidth < 1024) return;
+  const origin = $('#pipe').getBoundingClientRect();
+  for (const edge of EDGES) {
+    const a = anchorPoint($(`.node[data-id="${edge.from}"]`), edge.fromSide, origin);
+    const b = anchorPoint($(`.node[data-id="${edge.to}"]`), edge.toSide, origin);
+    const bend = Math.max(22, Math.min(150, Math.hypot(b.x - a.x, b.y - a.y) * 0.42));
+    const c1 = { x: a.x + a.dx * bend, y: a.y + a.dy * bend };
+    const c2 = { x: b.x + b.dx * bend, y: b.y + b.dy * bend };
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', `M${a.x},${a.y} C${c1.x},${c1.y} ${c2.x},${c2.y} ${b.x},${b.y}`);
+    path.setAttribute('marker-end', 'url(#arrow)');
+    path.dataset.id = edge.id;
+    layer.appendChild(path);
+  }
+}
+
+function highlightStage(id) {
+  $('#pipe').classList.toggle('hovering', Boolean(id));
+  document.querySelectorAll('.node').forEach(n => n.classList.remove('linked'));
+  document.querySelectorAll('#edge-layer path').forEach(el => {
+    const edge = EDGES.find(e => e.id === el.dataset.id);
+    const connected = id && (edge.from === id || edge.to === id);
+    el.classList.toggle('on', Boolean(connected));
+    el.classList.toggle('off', Boolean(id) && !connected);
+    if (connected) {
+      $(`.node[data-id="${edge.from}"]`).classList.add('linked');
+      $(`.node[data-id="${edge.to}"]`).classList.add('linked');
+    }
+  });
+}
+
+function playRoute(edgeIds) {
+  const stages = [EDGES.find(e => e.id === edgeIds[0]).from, ...edgeIds.map(id => EDGES.find(e => e.id === id).to)];
+  document.querySelectorAll('#trace [data-stage]').forEach(el => el.classList.remove('active'));
+  stages.forEach((st, i) => {
+    setTimeout(() => {
+      const node = $(`.node[data-id="${st}"]`);
+      if (node) { node.classList.add('active'); setTimeout(() => node.classList.remove('active'), 500); }
+      const tr = $(`#trace [data-stage="${st}"]`);
+      if (tr) tr.classList.add('active');
+    }, i * 240);
+  });
+}
+
+function setMode(mode) {
+  currentMode = mode;
+  $('#mode-demo').className = mode === 'demo'
+    ? 'px-2.5 py-1 rounded text-xs font-medium bg-orange text-black transition-colors whitespace-nowrap'
+    : 'px-2.5 py-1 rounded text-xs font-medium text-muted hover:text-white transition-colors whitespace-nowrap';
+  $('#mode-live').className = mode === 'live'
+    ? 'px-2.5 py-1 rounded text-xs font-medium bg-orange text-black transition-colors whitespace-nowrap'
+    : 'px-2.5 py-1 rounded text-xs font-medium text-muted hover:text-white transition-colors whitespace-nowrap';
+  refreshAll();
+}
+
+async function loadTelegramStatus() {
+  try {
+    const st = await apiGet(`/api/telegram/status?mode=${currentMode}`);
+    $('#tg-status-dot').className = `w-2 h-2 rounded-full shrink-0 ${st.configured ? 'bg-norm' : 'bg-dim'}`;
+    $('#tg-status-text').textContent = st.configured
+      ? `Бот подключён (Chat ID: ${st.chat_id_masked}) · отправлено алертов: ${st.sent_count}`
+      : 'Токен не задан — бот работает в режиме превью (приложение не падает).';
+    $('#tg-preview-body').innerHTML = st.preview_html;
+    $('#tg-preview-buttons').innerHTML = (st.buttons || []).map(b =>
+      `<div class="bg-[#2b3c4e] text-center rounded py-1.5 text-[11px] text-white/90">${b}</div>`
+    ).join('');
+  } catch (e) {}
+}
+
+function setStatMode(sm) {
+  currentStatMode = sm;
+  $('#stat-classic').className = sm === 'classic'
+    ? 'px-1.5 py-0.5 rounded bg-raised text-white font-medium'
+    : 'px-1.5 py-0.5 rounded text-muted hover:text-white';
+  $('#stat-robust').className = sm === 'robust'
+    ? 'px-1.5 py-0.5 rounded bg-raised text-white font-medium'
+    : 'px-1.5 py-0.5 rounded text-muted hover:text-white';
+  refreshAll();
+}
+
+async function loadAnalyticsLab() {
+  try {
+    const lab = await apiGet(`/api/analytics/lab?mode=${currentMode}`);
+    renderAnalyticsLab(lab);
+  } catch (e) {}
+}
+
+function renderAnalyticsLab(lab) {
+  // 1. Робастность
+  const sc = lab.stat_comparison;
+  $('#lab-robust-summary').innerHTML = `Classic I(t) = <strong class="text-white">${fmtSigned(sc.classic.i_total, 2)}</strong> · Robust I(t) = <strong class="text-yellow">${fmtSigned(sc.robust.i_total, 2)}</strong> (Δ ${fmtSigned(sc.delta_i, 2)})`;
+  $('#lab-robust-tbody').innerHTML = sc.indicators.map(r => {
+    const floorHit = r.classic.floor_active || r.robust.floor_active;
+    return `
+      <tr class="${floorHit ? 'bg-orange/5' : ''}">
+        <td class="py-2.5 pr-4 text-white">${r.name}</td>
+        <td class="py-2.5 pr-4">${fmt(r.x_cur, 2)}</td>
+        <td class="py-2.5 pr-4">${fmt(r.classic.center, 2)} / ${fmt(r.classic.sigma_eff, 2)}</td>
+        <td class="py-2.5 pr-4" style="color:${r.classic.u < 0 ? '#E22D00' : '#00948D'}">${fmtSigned(r.classic.u, 2)}</td>
+        <td class="py-2.5 pr-4">${fmt(r.robust.center, 2)} / ${fmt(r.robust.sigma_eff, 2)}</td>
+        <td class="py-2.5 pr-4" style="color:${r.robust.u < 0 ? '#E22D00' : '#00948D'}">${fmtSigned(r.robust.u, 2)}</td>
+        <td class="py-2.5">${floorHit ? `<span class="px-1.5 py-0.5 rounded bg-orange/20 text-orange">пол ${r.sigma_min}</span>` : `<span class="text-dim">${r.sigma_min}</span>`}</td>
+      </tr>`;
+  }).join('');
+
+  // 2. Чувствительность 3x3
+  const sens = lab.sensitivity;
+  $('#lab-sens-badge').className = `text-xs px-3 py-1.5 rounded border ${sens.zone_stable ? 'border-norm/50 bg-norm/10 text-norm' : 'border-orange/50 bg-orange/10 text-orange'}`;
+  $('#lab-sens-badge').textContent = sens.zone_stable
+    ? `Устойчиво: 9/9 в зоне «${sens.dominant_zone}», разброс ${fmt(sens.spread, 2)} (${fmtSigned(sens.min_i, 2)} … ${fmtSigned(sens.max_i, 2)})`
+    : `Смена зоны при крайних весах: разброс ${fmt(sens.spread, 2)} (${fmtSigned(sens.min_i, 2)} … ${fmtSigned(sens.max_i, 2)})`;
+  $('#lab-sens-top3').textContent = `Топ-3 рисков: ${sens.top3_stable ? 'порядок стабилен' : 'порядок меняется'}`;
+
+  const cellMap = Object.fromEntries(sens.grid.map(g => [`${g.alpha}_${g.k_sat}`, g]));
+  $('#lab-sens-grid').innerHTML = `
+    <table class="w-full text-xs text-center border-collapse tnum">
+      <thead>
+        <tr class="border-b border-line text-muted">
+          <th class="py-2 text-left">α \\ K<sub>sat</sub></th>
+          ${sens.k_sats.map(k => `<th class="py-2">K = ${k}</th>`).join('')}
+        </tr>
+      </thead>
+      <tbody>
+        ${sens.alphas.map(a => `
+          <tr class="border-b border-line/50">
+            <td class="py-2.5 text-left text-muted">α = ${a.toFixed(2)}</td>
+            ${sens.k_sats.map(k => {
+              const c = cellMap[`${a}_${k}`];
+              const col = zoneColor(c.zone);
+              return `<td class="py-2.5 px-2">
+                <div class="rounded p-2 border border-line/60" style="background:rgba(255,118,13,0.06)">
+                  <div class="font-medium text-sm" style="color:${col}">${fmtSigned(c.i_total, 2)}</div>
+                  <div class="text-[10px] text-muted">${c.zone}</div>
+                </div>
+              </td>`;
+            }).join('')}
+          </tr>`).join('')}
+      </tbody>
+    </table>`;
+  $('#lab-sens-cats').innerHTML = '<span>Сдвиг весов категорий ±20%:</span>' +
+    sens.category_shifts.map(cs => `<span class="tnum text-white">${cs.shift}: <strong>${fmtSigned(cs.i_total, 2)}</strong> (${cs.zone})</span>`).join(' · ');
+
+  // 3. Бэктест (4 кризиса)
+  backtestCharts.forEach(ch => ch.destroy());
+  backtestCharts = [];
+  $('#lab-backtest-grid').innerHTML = lab.backtest.map((ep, idx) => `
+    <div class="bg-raised rounded-lg p-4 border border-line space-y-2.5">
+      <div class="flex justify-between items-start gap-2">
+        <h4 class="text-sm font-medium text-white">${ep.title}</h4>
+        <span class="px-2 py-0.5 rounded text-[11px] font-medium shrink-0 ${ep.status === 'PASS' ? 'bg-norm/20 text-norm' : 'bg-alarm/20 text-alarm'}">${ep.status}</span>
+      </div>
+      <p class="text-xs text-muted">${ep.summary}</p>
+      <div class="h-28"><canvas id="bt-chart-${idx}"></canvas></div>
+    </div>`).join('');
+
+  if (typeof Chart !== 'undefined') {
+    lab.backtest.forEach((ep, idx) => {
+      const ctx = $(`#bt-chart-${idx}`);
+      if (!ctx) return;
+      backtestCharts.push(new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: ep.series.map(p => `д${p.day}`),
+          datasets: [{
+            label: 'I(t)',
+            data: ep.series.map(p => p.i_total),
+            borderColor: '#FCB018',
+            borderWidth: 2,
+            pointRadius: 1.5,
+            tension: 0.25,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { min: -5, max: 2, ticks: { stepSize: 2, font: { size: 10 } }, grid: { color: '#242424' } },
+            x: { ticks: { font: { size: 10 } }, grid: { display: false } },
+          },
+        },
+      }));
+    });
+  }
+
+  // 4. Качество и дрейф
+  const dq = lab.data_quality;
+  const isOk = dq.gate_status === 'OK';
+  $('#lab-dq-gate').innerHTML = `
+    <span class="w-2.5 h-2.5 rounded-full ${isOk ? 'bg-norm' : 'bg-orange'}"></span>
+    <span>Quality Gates: <strong class="${isOk ? 'text-norm' : 'text-orange'}">${dq.gate_status}</strong></span>`;
+  $('#lab-dq-kpis').innerHTML = `
+    <span class="bg-raised px-2.5 py-1 rounded">Пустых лидов: <strong>${dq.text_completeness.empty_lead_pct}%</strong></span>
+    <span class="bg-raised px-2.5 py-1 rounded">Шум (R&lt;0.30): <strong>${dq.score_distribution.noise_pct}%</strong></span>
+    <span class="bg-raised px-2.5 py-1 rounded">|s|=5: <strong>${dq.score_distribution.ext5_pct}%</strong></span>
+    <span class="bg-raised px-2.5 py-1 rounded">API: <strong>${dq.api_health.fresh_cnt}/${dq.api_health.total_cnt}</strong></span>`;
+
+  const hist = dq.score_distribution.histogram;
+  const maxH = Math.max(1, ...Object.values(hist));
+  $('#lab-dq-hist').innerHTML = Object.keys(hist).sort((a, b) => Number(a) - Number(b)).map(k => {
+    const cnt = hist[k];
+    const pct = (cnt / maxH) * 100;
+    const n = Number(k);
+    const barCol = n < 0 ? '#E22D00' : n > 0 ? '#00948D' : '#646464';
+    return `
+      <div class="grid grid-cols-[36px_1fr_28px] items-center gap-2">
+        <span class="text-right text-muted">${n > 0 ? '+' + n : n}</span>
+        <div class="h-2 bg-bg rounded overflow-hidden"><div class="h-full rounded" style="width:${pct}%;background:${barCol}"></div></div>
+        <span class="text-right">${cnt}</span>
+      </div>`;
+  }).join('');
+
+  $('#lab-dq-anomalies').innerHTML = (dq.warnings.length || dq.anomalies.length)
+    ? dq.warnings.map(w => `<div class="p-2 rounded bg-orange/15 border border-orange/40 text-orange">⚠ ${w}</div>`).join('') +
+      dq.anomalies.map(a => `<div class="p-2 rounded bg-bg border border-line"><span class="text-white">#${a.cluster_id} (s=${a.score_s}):</span> ${a.title}<div class="text-dim mt-0.5">${a.reason}</div></div>`).join('')
+    : '<p class="text-norm">Аномалий и нарушений Quality Gates не обнаружено.</p>';
+}
+
+async function refreshAll() {
+  const [dash, fb] = await Promise.all([
+    apiGet(`/api/dashboard?mode=${currentMode}&stat_mode=${currentStatMode}`),
+    apiGet('/api/feedback'),
+  ]);
+  renderDashboard(dash);
+  await loadEvents();
+  renderFeedbackList(fb.feedback_list);
+  loadTelegramStatus();
+  loadAnalyticsLab();
+}
+
+function init() {
+  buildPipeline();
+  $('#mode-demo').addEventListener('click', () => setMode('demo'));
+  $('#mode-live').addEventListener('click', () => setMode('live'));
+  $('#stat-classic').addEventListener('click', () => setStatMode('classic'));
+  $('#stat-robust').addEventListener('click', () => setStatMode('robust'));
+  document.querySelectorAll('.lab-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.lab-tab').forEach(b => {
+        b.className = b === btn
+          ? 'lab-tab px-3 py-1.5 rounded font-medium bg-orange text-black'
+          : 'lab-tab px-3 py-1.5 rounded font-medium text-muted hover:text-white';
+      });
+      document.querySelectorAll('.lab-panel').forEach(p => p.classList.add('hidden'));
+      $(`#lab-panel-${btn.dataset.tab}`).classList.remove('hidden');
+    });
+  });
+  $('#sync-live-btn').addEventListener('click', async () => {
+    const btn = $('#sync-live-btn');
+    btn.disabled = true;
+    $('#sync-spinner').classList.remove('hidden');
+    try {
+      await apiJson('/api/sync-live', 'POST', {});
+      setMode('live');
+    } finally {
+      btn.disabled = false;
+      $('#sync-spinner').classList.add('hidden');
+    }
+  });
+  ['#sim-gold', '#sim-diesel', '#sim-tariff', '#sim-weather', '#sim-age-weather', '#sim-alpha'].forEach(sel => {
+    $(sel).addEventListener('input', () => {
+      syncSimLabels();
+      clearTimeout(simTimer);
+      simTimer = setTimeout(runSimulation, 80);
+    });
+  });
+  $('#sim-reset').addEventListener('click', () => {
+    if (dashboardData) initSimulatorFromDashboard(dashboardData);
+  });
+
+  ['#filter-dept', '#filter-status', '#filter-tone'].forEach(sel => {
+    $(sel).addEventListener('change', loadEvents);
+  });
+  $('#feed-collapse-btn').addEventListener('click', () => {
+    feedViewMode = feedViewMode === 'collapsed' ? 'top5' : 'collapsed';
+    updateFeedChrome();
+  });
+  $('#feed-more-btn').addEventListener('click', () => {
+    feedViewMode = feedViewMode === 'all' ? 'top5' : 'all';
+    updateFeedChrome();
+  });
+
+  $('#examples').innerHTML = TEST_EXAMPLES.map(t => `<li><button class="text-muted hover:text-white text-left">${t}</button></li>`).join('');
+  $('#examples').querySelectorAll('button').forEach(b => {
+    b.addEventListener('click', () => { $('#headline').value = b.textContent; runHeadlineTest(); });
+  });
+  $('#run-test').addEventListener('click', runHeadlineTest);
+  $('#headline').addEventListener('keydown', e => { if (e.key === 'Enter') runHeadlineTest(); });
+
+  $('#tg-open-btn').addEventListener('click', () => {
+    loadTelegramStatus();
+    $('#tg-modal').classList.remove('hidden');
+  });
+  $('#tg-close-btn').addEventListener('click', () => $('#tg-modal').classList.add('hidden'));
+  $('#tg-modal').addEventListener('click', e => {
+    if (e.target === $('#tg-modal')) $('#tg-modal').classList.add('hidden');
+  });
+  $('#tg-save-btn').addEventListener('click', async () => {
+    const res = await apiJson('/api/telegram/config', 'POST', {
+      token: $('#tg-token-input').value,
+      chat_id: $('#tg-chat-input').value,
+    });
+    const msg = $('#tg-action-msg');
+    msg.classList.remove('hidden');
+    msg.textContent = res.ok ? `Подключено: @${res.bot_username}` : `Ошибка: ${res.detail || 'проверьте токен'}`;
+    loadTelegramStatus();
+  });
+  $('#tg-test-btn').addEventListener('click', async () => {
+    const res = await apiJson('/api/telegram/test', 'POST', { mode: currentMode });
+    const msg = $('#tg-action-msg');
+    msg.classList.remove('hidden');
+    msg.textContent = res.ok ? `Тестовый алерт отправлен (msg_id: ${res.message_id})` : (res.detail || 'Не удалось отправить');
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && openStage) toggleStage(openStage);
+    if (e.key === 'Escape') $('#tg-modal').classList.add('hidden');
+  });
+  window.addEventListener('resize', () => requestAnimationFrame(drawEdges));
+
+  refreshAll();
+}
+
+init();
+</script>
+</body>
+</html>

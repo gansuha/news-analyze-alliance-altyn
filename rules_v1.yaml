@@ -1,0 +1,119 @@
+# ============================================================================
+# Конфигурация правил расчёта индекса I(t) · «Альянс Алтын»
+# Версия: rules_v1.0 (синхронизировано с листами «4 Правила» и «6 Формулы»)
+# ============================================================================
+
+version: "rules_v1.0"
+
+global_params:
+  alpha: 0.60                  # Доля новостной части I_нов
+  k_saturation: 9.0            # Константа насыщения tanh
+  relevance_threshold: 0.30    # Порог входа в оценку
+  grey_zone_min: 0.15          # Нижняя граница серой зоны (для опц. ИИ)
+  max_window_days: 90          # Максимальное окно жизни новости
+  long_horizon_t_half: 14      # T½ для системных/долгосрочных технорисков
+
+categories:
+  econ:  { weight: 0.25, t_half: 10 }
+  polit: { weight: 0.25, t_half: 21 }
+  soc:   { weight: 0.20, t_half: 7  }
+  tech:  { weight: 0.15, t_half: 3  }
+  nat:   { weight: 0.15, t_half: 3  }
+
+source_trust:
+  Официальный: 1.00
+  СМИ: 0.90
+  Агрегатор: 0.60
+
+deduplication:
+  window_hours: 72
+  minhash_jaccard_threshold: 0.35
+  embedding_model: "intfloat/multilingual-e5-small"
+  embedding_cosine_threshold: 0.82
+  confirm_cap: 1.30
+  confirm_alpha: 0.15
+
+relevance:
+  direct_company_terms:
+    - "альянс алтын"
+    - "джеруй"
+    - "жеруй"
+  hard_stop_themes:            # Сбрасывают R = 0, если нет direct_company_terms!
+    - "спорт"
+    - "полумарафон"
+    - "спартакиад"
+    - "чемпионат"
+    - "турнир"
+    - "борьб"
+    - "футбол"
+    - "шоу-бизнес"
+    - "ресторан"
+    - "избиени"
+    - "краж"
+    - "дтп"
+  third_party_entities:        # NER-список сторонних частных компаний → sign = 0
+    - "red petroleum"
+    - "газпром нефть азия"
+    - "госкомпани"
+  negation_window_tokens: 4
+  negation_terms:
+    - "опроверг"
+    - "не планируется"
+    - "не будет"
+    - "отменен"
+    - "отменён"
+    - "снят"
+    - "восстановлен"
+  groups:
+    geography:
+      weight: 0.4
+      terms: ["талас", "кара-буура", "бакай-ата", "тоо-ашуу", "отмок", "бишкек — талас", "ала-бел"]
+    industry_bigrams:          # Контекстные биграммы вместо голого слова «золото»
+      weight: 0.4
+      terms: ["добыча золот", "добычу золот", "цена золот", "цены на золот", "экспорт золот", "золоторуд", "недропользован", "недра", "рудник", "гкпэн", "хвостохранилищ", "цианид", "горнодобывающ"]
+    country_channel:
+      weight: 0.3
+      terms: ["отключения электроэнергии", "отключения света", "дефицит электроэнергии", "маловодье", "курс сома", "гсм", "дизел", "пошлины еаэс", "землетрясен", "перевал", "тариф"]
+    global_market:
+      weight: 0.3
+      terms: ["цены на золот", "ставка фрс", "санкции на технику"]
+
+indicators:
+  gold_usd:
+    name: "Цена золота, $/унц"
+    mode: "zscore"
+    dir: 1.0
+    v_base: 0.40
+    sigma_min: 25.0
+    ttl_hours: 96
+  diesel_kgs:
+    name: "Дизель, сом/л"
+    mode: "zscore"
+    dir: -1.0
+    v_base: 0.15
+    sigma_min: 1.0
+    ttl_hours: 336
+  usd_kgs:
+    name: "Курс USD/KGS"
+    mode: "zscore"
+    dir: 0.5
+    v_base: 0.10
+    sigma_min: 0.25
+    ttl_hours: 96
+  tariff_ee:
+    name: "Тариф ЭЭ, сом/кВт·ч"
+    mode: "tariff_step"        # Шаговое правило Δ%/5% вместо z-score!
+    dir: -1.0
+    v_base: 0.10
+    step_pct_unit: 0.05
+    ttl_hours: 2160
+  weather_pass:
+    name: "Погода на перевалах"
+    mode: "rule"
+    v_base: 0.15
+    ttl_hours: 6
+  seismic_150km:
+    name: "Сейсмика (150 км)"
+    mode: "rule"
+    v_base: 0.10
+    ttl_hours: 3
